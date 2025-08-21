@@ -10,7 +10,7 @@ class LexicalAnalyzer:
         self.tokens = []
         self.symbol_table = []
         self.current_line = 0
-        self.address_counter = 1000  # Starting memory address
+        self.address_counter = 1000  
 
     def analyze(self, code):
         self.tokens = []
@@ -18,21 +18,21 @@ class LexicalAnalyzer:
         self.current_line = 0
         self.address_counter = 1000
         
-        # Remove comments first
+        
         code = self.remove_comments(code)
         
-        # Process each line
+        
         for line_num, line in enumerate(code.split('\n'), 1):
             self.current_line = line_num
             self.process_line(line.strip())
         
-        # Process symbol usage lines
+        
         self.process_symbol_usage(code)
     
     def remove_comments(self, code):
-        # Remove single-line comments
+        
         code = re.sub(r'//.*', '', code)
-        # Remove multi-line comments
+        
         code = re.sub(r'/\*.*?\*/', '', code, flags=re.DOTALL)
         return code
     
@@ -43,23 +43,23 @@ class LexicalAnalyzer:
             'char': 1,
             'double': 8
         }
-        return sizes.get(var_type, 4)  # Default to 4 if type unknown
+        return sizes.get(var_type, 4)  
     
     def get_array_info(self, var_name, var_type, line):
-        """Returns (dimension, total_size) for array declarations"""
+
         if var_type == 'char' and re.search(rf'{var_name}\s*\[\s*\]\s*=\s*".*"', line):
             string_init = re.search(rf'{var_name}\s*\[\s*\]\s*=\s*"(.*)"', line).group(1)
             size = len(string_init)
             return ("1D", size)
 
-        # Match patterns like matrix[2][3] or ch[5]
-        pattern = rf'{var_name}(\s*(\[\s*\d+\s*\])+)'  # e.g., matrix[2][3]
+        
+        pattern = rf'{var_name}(\s*(\[\s*\d+\s*\])+)' 
         match = re.search(pattern, line)
 
         if not match:
             return ("Scalar", self.get_type_size(var_type))
 
-        # Find all sizes in the brackets
+     
         sizes = re.findall(r'\[\s*(\d+)\s*\]', match.group(1))
         dimension = len(sizes)
         
@@ -70,7 +70,7 @@ class LexicalAnalyzer:
         return (f"{dimension}D", total_size)
     
     def process_line(self, line):
-        # Token patterns
+        
         patterns = [
             ('KEYWORD', r'\b(int|float|char|double|void|if|else|while|for|return)\b'),
             ('FUNCTION', r'\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?=\()'),
@@ -95,7 +95,7 @@ class LexicalAnalyzer:
             
             self.tokens.append((token_value, token_type, self.current_line))
             
-            # Start of declaration
+            
             if token_type == 'KEYWORD' and token_value in ['int', 'float', 'char', 'double']:
                 declaration_type = token_value
                 in_declaration = True
@@ -105,13 +105,13 @@ class LexicalAnalyzer:
             if in_declaration:
                 if token_type == 'IDENTIFIER':
                     if not (token_value.startswith("'") and token_value.endswith("'")):
-                        # Get array info
+                      
                         dimension, size = self.get_array_info(token_value, declaration_type, line)
                         potential_vars.append((token_value, declaration_type, dimension, size))
                 elif token_value == '=':
-                    continue  # Skip initialization
+                    continue  
                 elif token_value in ',;':
-                    # Add variables to symbol table
+                   
                     for var_name, var_type, dimension, size in potential_vars:
                         if not any(entry['name'] == var_name for entry in self.symbol_table):
                             self.symbol_table.append({
@@ -121,7 +121,7 @@ class LexicalAnalyzer:
                                 'dimension': dimension,
                                 'declaration_line': self.current_line,
                                 'usage_lines': [],
-                                'address': self.address_counter  # Store as integer
+                                'address': self.address_counter  
                             })
                             self.address_counter += size
                     
@@ -129,16 +129,16 @@ class LexicalAnalyzer:
                         in_declaration = False
     
     def process_symbol_usage(self, code):
-        # Find all lines where symbols are used (not in declarations)
         for entry in self.symbol_table:
             var_name = entry['name']
             decl_line = entry['declaration_line']
             
-            # Find all lines containing the variable name (excluding declaration)
             for line_num, line in enumerate(code.split('\n'), 1):
                 if line_num != decl_line and var_name in line:
-                    # More precise check to avoid matching similar names
-                    if re.search(rf'(?<![\w]){var_name}(?![\w])', line):
+                    modified_line = re.sub(rf'\".*\"','', line)
+                    modified_line = re.sub(rf'\'.*\'', '',modified_line)
+
+                    if re.search(rf'(?<!["\w]){var_name}(?!["\w])', modified_line):
                         if line_num not in entry['usage_lines']:
                             entry['usage_lines'].append(line_num)
 
@@ -245,7 +245,7 @@ class LexicalAnalyzerApp:
 
         self.tokens_text.delete(1.0, tk.END)
 
-        # Organize tokens by line
+
         tokens_by_line = defaultdict(list)
         for token, token_type, line_num in self.analyzer.tokens:
             if filter_text == "" or token_type == filter_text:
@@ -255,7 +255,6 @@ class LexicalAnalyzerApp:
             self.tokens_text.insert(tk.END, f"No tokens of type '{filter_text}' found.\n")
             return
 
-        # Display tokens
         for line_num in sorted(tokens_by_line.keys()):
             self.tokens_text.insert(tk.END, f"Line {line_num}:\n")
             for token, token_type in tokens_by_line[line_num]:
